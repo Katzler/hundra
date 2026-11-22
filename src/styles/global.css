@@ -1888,6 +1888,20 @@ strong {
     var(--shadow);
 }
 
+/* Kvitto när en favorit läggs till: hjulet ligger kvar, så bubblan studsar till. */
+.wheel-bubble.is-added {
+  animation: wheel-added 0.4s var(--spring);
+}
+
+@keyframes wheel-added {
+  40% {
+    transform: scale(1.28);
+    box-shadow:
+      0 0 0 4px var(--accent),
+      var(--shadow);
+  }
+}
+
 .wheel-points {
   position: absolute;
   top: -4px;

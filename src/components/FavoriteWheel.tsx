@@ -45,7 +45,8 @@ function wheelScale(spots: { x: number; y: number }[]): number {
 
 /**
  * Favoriternas fyra kategorier som knappar. Ett tryck öppnar ett hjul med kategorins favoriter,
- * och ett tryck i hjulet lägger till. Håller man inne öppnas hjulet direkt: dra till en favorit och släpp.
+ * och varje tryck i hjulet lägger till. Hjulet ligger kvar tills man trycker utanför favoriterna.
+ * Håller man inne öppnas hjulet direkt: dra till en favorit och släpp.
  */
 export function FavoriteWheel({ budgetKcal, onAdd, onEdit }: Props) {
   const groups = useStore((s) => s.favoriteGroups)
@@ -69,10 +70,18 @@ export function FavoriteWheel({ budgetKcal, onAdd, onEdit }: Props) {
     setHover(null)
   }
 
+  // Hjulet ligger kvar efter ett val, eftersom man ofta väljer flera saker. Det stängs med ett tryck
+  // utanför favoriterna. Bubblan studsar till som kvitto, eftersom det mesta av listan ligger bakom hjulet.
   const pick = (item: QuickItem, i: number) => {
     const from = document.querySelector<HTMLElement>(`[data-wheel-index="${i}"] .wheel-bubble`) ?? undefined
     onAdd(item, from)
-    close()
+    setHover(null)
+    if (from) {
+      from.classList.remove('is-added')
+      void from.offsetWidth
+      from.classList.add('is-added')
+      from.addEventListener('animationend', () => from.classList.remove('is-added'), { once: true })
+    }
   }
 
   const show = (g: FavoriteGroup) => setOpen(g)
@@ -123,7 +132,7 @@ export function FavoriteWheel({ budgetKcal, onAdd, onEdit }: Props) {
       const dragging = press.current?.dragging
       end()
       if (!dragging) return
-      // Släpper man utanför en favorit ligger hjulet kvar öppet, som efter ett vanligt tryck.
+      // Hjulet ligger kvar öppet efter släppet, oavsett om man släppte på en favorit eller inte.
       const i = live.current.hover
       const item = i !== null ? live.current.items[i] : undefined
       if (item && i !== null) live.current.pick(item, i)

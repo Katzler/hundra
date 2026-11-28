@@ -31,9 +31,10 @@ export default defineConfig({
       includeManifestIcons: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp}'],
-        // Anthropics SDK (ca 400 kB) behövs bara för Beskriv måltiden, som ändå kräver nät. Den hämtas
-        // direkt från nätet, förbi service workern, i stället för att göra varje uppdatering större.
-        globIgnores: ['icon-512.png', 'icon-maskable-512.png', 'assets/sdk-*.js'],
+        // Alla JS-filer måste ligga här, även Anthropics SDK som laddas först vid Beskriv måltiden. Dess
+        // filnamn ändras vid varje bygge, och en app som körs från cachen hittar annars inte sin version
+        // på servern efter nästa publicering.
+        globIgnores: ['icon-512.png', 'icon-maskable-512.png'],
         // Streckkodsläsaren (ca 1 MB WebAssembly) ligger inte i precachen, som öppnas vid varje start.
         // Den hämtas första gången man skannar och sparas sedan, så att skannern fungerar offline.
         runtimeCaching: [

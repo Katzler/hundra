@@ -152,9 +152,11 @@ function loadSdk(ms: number) {
         clearTimeout(timer)
         resolve(modules)
       },
-      () => {
+      (error: unknown) => {
         clearTimeout(timer)
-        reject(new DescribeError('Kunde inte ladda Claude-delen av appen. Kontrollera att du har nät.'))
+        // Felet från webbläsaren följer med inom parentes, så att det går att felsöka.
+        const detail = error instanceof Error && error.message ? ` (${error.message.slice(0, 120)})` : ''
+        reject(new DescribeError(`Kunde inte ladda Claude-delen av appen. Stäng appen helt och öppna den igen, så hämtas den senaste versionen.${detail}`))
       },
     )
   })

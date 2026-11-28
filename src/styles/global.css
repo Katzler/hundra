@@ -3012,6 +3012,10 @@ a.row {
   margin-top: -6px;
 }
 
+.claude-message.is-error {
+  color: var(--danger);
+}
+
 /* ───────── Nytt i Hundra ───────── */
 
 .news-title {

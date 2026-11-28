@@ -30,5 +30,9 @@ export const useClaudeKey = create<ClaudeKey>()((set) => ({
   },
 }))
 
-/** En nyckel från console.anthropic.com börjar så här. */
-export const looksLikeKey = (key: string) => /^sk-ant-[\w-]{20,}$/.test(key.trim())
+/**
+ * Nyckeln som den klistrades in, utan det som brukar följa med: mellanslag, radbrytningar, osynliga
+ * tecken och långa streck som telefonen gjort av bindestreck. Bara synliga ASCII-tecken får plats i
+ * ett anrop.
+ */
+export const cleanKey = (raw: string) => raw.replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[^\x21-\x7e]/g, '')

@@ -13,7 +13,13 @@ export function ClaudeSettings() {
   const [message, setMessage] = useState<string | null>(null)
 
   const save = async () => {
-    const value = draft.trim()
+    if (checking) return
+    // Mellanslag och radbrytningar följer lätt med när man klistrar in.
+    const value = draft.replace(/\s+/g, '')
+    if (!value) {
+      setMessage('Klistra in nyckeln i fältet först.')
+      return
+    }
     if (!looksLikeKey(value)) {
       setMessage('Det ser inte ut som en nyckel. Den börjar med sk-ant- och finns under API Keys på console.anthropic.com.')
       return
@@ -32,7 +38,8 @@ export function ClaudeSettings() {
       } else {
         setKey(value)
         setDraft('')
-        setMessage('Nyckeln är sparad, men den gick inte att prova just nu.')
+        const why = error instanceof DescribeError ? ` ${error.message}` : ''
+        setMessage(`Nyckeln är sparad, men den gick inte att prova just nu.${why}`)
       }
     } finally {
       setChecking(false)
@@ -69,8 +76,9 @@ export function ClaudeSettings() {
             <label className="field">
               <span className="field-label">Nyckel</span>
               <input
-                type="password"
+                type="text"
                 value={draft}
+                readOnly={checking}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="sk-ant-…"
                 autoComplete="off"
@@ -79,8 +87,10 @@ export function ClaudeSettings() {
                 spellCheck={false}
               />
             </label>
-            <button type="button" className="row nav-row" disabled={!draft.trim() || checking} onClick={() => void save()}>
-              <span className="row-title tint">{checking ? 'Provar nyckeln …' : 'Spara nyckel'}</span>
+            {/* Knappen är alltid tryckbar, så att ett tryck alltid ger ett svar. */}
+            <button type="button" className="row nav-row" onClick={() => void save()}>
+              {checking && <span className="spinner" aria-hidden />}
+              <span className="row-title tint">{checking ? 'Provar nyckeln hos Anthropic …' : 'Spara nyckel'}</span>
             </button>
           </>
         )}

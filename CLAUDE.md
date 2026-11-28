@@ -75,7 +75,7 @@ Man skriver vad man åt med vanliga ord, och Claude gör om det till rader ur ma
 
 - **Anropet:** `src/lib/describe.ts` frågar Anthropic direkt från telefonen med Anthropics SDK (`dangerouslyAllowBrowser`) och modellen `DESCRIBE_MODEL`. Hela grundlistan skickas i systemprompten och cachas; egna varor ligger efter cachen. Svaret är strukturerad JSON som `toItems` tvättar. Varor ur listan får appens egna kcal och näring, resten blir rader med `foodId` `beskriven`.
 - **Nyckeln:** användarens egen API-nyckel från console.anthropic.com, under en egen nyckel i localStorage (`src/store/claudeKey.ts`), aldrig i `hundra-v1`, exporten eller importen. Den läggs in och provas i Profil. Utan nyckel syns inget av funktionen i Lägg till.
-- **Laddningen:** SDK:n laddas först när funktionen används och ligger inte i precachen (`globIgnores` och `runtimeCaching` i `vite.config.ts`).
+- **Laddningen:** SDK:n laddas först när funktionen används. Den ligger inte i precachen (`globIgnores` i `vite.config.ts`) och hämtas förbi service workern, eftersom en egen cache med utgångstid kan fastna på iPhone. Laddningen och anropen har tidsgränser (`loadSdk` och `timeout` i `describe.ts`), så att man alltid får ett svar.
 - **Testerna:** `src/lib/describe.test.ts` använder handskrivna svar i samma form som API:et, genom en egen `fetch`. Inga riktiga anrop.
 
 ## Open Food Facts

@@ -126,19 +126,52 @@ export function toItems(raw: unknown, foods: Food[]): Described {
   return { items, note: text(obj.note, 300) }
 }
 
-type Options = { signal?: AbortSignal; fetch?: typeof fetch }
+type Options = {
+  signal?: AbortSignal
+  fetch?: typeof fetch
+  /** Längsta väntan på svar från Anthropic, i millisekunder. */
+  timeout?: number
+  /** Längsta väntan på att SDK:n laddas, i millisekunder. */
+  loadTimeout?: number
+}
 
-// SDK:n laddas först när den behövs, så att den inte gör starten långsammare.
-async function client(apiKey: string, opts: Options) {
-  let modules
-  try {
-    modules = await Promise.all([import('@anthropic-ai/sdk'), import('@anthropic-ai/sdk/helpers/json-schema')])
-  } catch {
-    throw new DescribeError('Kunde inte nå Anthropic. Kontrollera att du har nät.')
-  }
-  const [{ default: Anthropic }, { jsonSchemaOutputFormat }] = modules
+const LOAD_TIMEOUT = 15_000
+
+/**
+ * SDK:n laddas först när den behövs, så att den inte gör starten långsammare. Laddningen får en
+ * tidsgräns: på iPhone kan den fastna utan att något fel kommer, och då ska man ändå få ett svar.
+ */
+function loadSdk(ms: number) {
+  return new Promise<[typeof import('@anthropic-ai/sdk'), typeof import('@anthropic-ai/sdk/helpers/json-schema')]>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new DescribeError('Claude-delen av appen laddades inte färdigt. Kontrollera att du har nät, stäng appen helt och försök igen.')),
+      ms,
+    )
+    Promise.all([import('@anthropic-ai/sdk'), import('@anthropic-ai/sdk/helpers/json-schema')]).then(
+      (modules) => {
+        clearTimeout(timer)
+        resolve(modules)
+      },
+      () => {
+        clearTimeout(timer)
+        reject(new DescribeError('Kunde inte ladda Claude-delen av appen. Kontrollera att du har nät.'))
+      },
+    )
+  })
+}
+
+async function client(apiKey: string, opts: Options, defaults: { timeout: number; maxRetries: number }) {
+  const [{ default: Anthropic }, { jsonSchemaOutputFormat }] = await loadSdk(opts.loadTimeout ?? LOAD_TIMEOUT)
   // Nyckeln är användarens egen och finns bara på telefonen, därför går anropet direkt från webbläsaren.
-  return { Anthropic, format: () => jsonSchemaOutputFormat(SCHEMA), api: new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1, ...(opts.fetch ? { fetch: opts.fetch } : {}) }) }
+  // SDK:n väntar annars upp till tio minuter på ett svar som aldrig kommer.
+  const api = new Anthropic({
+    apiKey,
+    dangerouslyAllowBrowser: true,
+    timeout: opts.timeout ?? defaults.timeout,
+    maxRetries: defaults.maxRetries,
+    ...(opts.fetch ? { fetch: opts.fetch } : {}),
+  })
+  return { Anthropic, format: () => jsonSchemaOutputFormat(SCHEMA), api }
 }
 
 /** Begripliga texter för felen. Ett avbrutet anrop kastar `null`. */
@@ -147,6 +180,7 @@ function explain(Anthropic: typeof import('@anthropic-ai/sdk').default, error: u
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError)
     return new DescribeError('Nyckeln fungerar inte. Kontrollera den under Profil.', true)
   if (error instanceof Anthropic.RateLimitError) return new DescribeError('För många frågor just nu. Vänta en stund och försök igen.')
+  if (error instanceof Anthropic.APIConnectionTimeoutError) return new DescribeError('Anthropic svarade inte i tid. Kontrollera att du har nät och försök igen.')
   if (error instanceof Anthropic.APIConnectionError) return new DescribeError('Kunde inte nå Anthropic. Kontrollera att du har nät.')
   if (error instanceof Anthropic.BadRequestError)
     return new DescribeError('Anthropic tog inte emot frågan. Kontrollera att det finns pengar kvar på kontot på console.anthropic.com.')
@@ -156,7 +190,7 @@ function explain(Anthropic: typeof import('@anthropic-ai/sdk').default, error: u
 
 /** Frågar Claude. Kastar `DescribeError` med en text att visa, eller `null` om anropet avbröts. */
 export async function describeMeal(description: string, apiKey: string, customFoods: Food[], opts: Options = {}): Promise<Described> {
-  const { Anthropic, api, format } = await client(apiKey, opts)
+  const { Anthropic, api, format } = await client(apiKey, opts, { timeout: 90_000, maxRetries: 1 })
   let response: BetaMessage & { parsed_output?: unknown }
   try {
     response = await api.beta.messages.parse(
@@ -184,7 +218,7 @@ export async function describeMeal(description: string, apiKey: string, customFo
 
 /** Provar nyckeln med ett gratis anrop som bara hämtar modellen. */
 export async function checkKey(apiKey: string, opts: Options = {}): Promise<void> {
-  const { Anthropic, api } = await client(apiKey, opts)
+  const { Anthropic, api } = await client(apiKey, opts, { timeout: 15_000, maxRetries: 0 })
   try {
     await api.models.retrieve(DESCRIBE_MODEL, {}, { signal: opts.signal })
   } catch (error) {

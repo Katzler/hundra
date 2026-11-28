@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FOODS, type Food } from '../data/foods'
-import { DESCRIBE_MODEL, DESCRIBED_ID, DescribeError, describeMeal, toItems } from './describe'
+import { checkKey, DESCRIBE_MODEL, DESCRIBED_ID, DescribeError, describeMeal, toItems } from './describe'
 
 const pommes = FOODS.find((f) => f.id === 'pommes')!
 const egen: Food = { id: 'egen-1', name: 'Mammas gröt', emoji: '🥣', unit: '1 tallrik', kcal: 310, category: 'egna', custom: true }
@@ -135,5 +135,20 @@ describe('describeMeal', () => {
     const pending = describeMeal('pommes', 'sk-ant-test', [], { fetch, signal: ctrl.signal }).catch((e) => e)
     setTimeout(() => ctrl.abort(), 10)
     expect(await pending).toBeNull()
+  })
+
+  it('ger upp efter en stund när Anthropic aldrig svarar', async () => {
+    const fetch = ((_url: unknown, init?: RequestInit) =>
+      new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))) as typeof globalThis.fetch
+    const error = await checkKey('sk-ant-test', { fetch, timeout: 50 }).catch((e) => e)
+    expect(error).toBeInstanceOf(DescribeError)
+    expect(error.badKey).toBe(false)
+    expect(error.message).toContain('svarade inte i tid')
+  })
+
+  it('godkänner en nyckel som Anthropic känner igen', async () => {
+    const { fetch, calls } = fakeFetch(200, { id: DESCRIBE_MODEL, type: 'model', display_name: 'Claude', created_at: '2026-01-01T00:00:00Z' })
+    await expect(checkKey('sk-ant-test', { fetch })).resolves.toBeUndefined()
+    expect(calls[0].url).toBe(`https://api.anthropic.com/v1/models/${DESCRIBE_MODEL}`)
   })
 })

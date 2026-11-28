@@ -24,6 +24,9 @@ export type Food = {
   per100?: Per100
 }
 
+/** Emojierna man kan välja för en egen vara. Claude väljer också bland dem när en beskriven rad inte finns i listan. */
+export const FOOD_EMOJIS = ['🍽️', '🥘', '🍲', '🍝', '🍛', '🥗', '🥪', '🌯', '🍕', '🍔', '🍗', '🐟', '🥩', '🥚', '🧀', '🍞', '🥔', '🍚', '🥦', '🍎', '🍌', '🫐', '🥛', '☕', '🍵', '🧃', '🍺', '🍷', '🍫', '🍪', '🍰', '🍦', '🍿', '🥜']
+
 /** Kcal per 100 g eller 100 ml, och portionens och förpackningens storlek i samma mått. */
 export type Per100 = {
   kcal: number

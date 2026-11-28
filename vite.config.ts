@@ -31,7 +31,9 @@ export default defineConfig({
       includeManifestIcons: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp}'],
-        globIgnores: ['icon-512.png', 'icon-maskable-512.png'],
+        // Anthropics SDK (ca 400 kB) behövs bara för Beskriv måltiden, som ändå kräver nät. Den hämtas
+        // första gången och sparas sedan, i stället för att göra varje uppdatering större.
+        globIgnores: ['icon-512.png', 'icon-maskable-512.png', 'assets/sdk-*.js'],
         // Streckkodsläsaren (ca 1 MB WebAssembly) ligger inte i precachen, som öppnas vid varje start.
         // Den hämtas första gången man skannar och sparas sedan, så att skannern fungerar offline.
         runtimeCaching: [
@@ -39,6 +41,11 @@ export default defineConfig({
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('.wasm'),
             handler: 'CacheFirst',
             options: { cacheName: 'hundra-streckkod', expiration: { maxEntries: 2 } },
+          },
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/sdk-[\w-]+\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'hundra-claude', expiration: { maxEntries: 2 } },
           },
         ],
       },

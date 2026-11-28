@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { ClaudeSettings } from '../components/ClaudeSettings'
 import { CustomFoodForm } from '../components/CustomFoodForm'
 import { FoodIcon } from '../components/FoodIcon'
 import { ChevronRight } from '../components/icons'
@@ -14,6 +15,7 @@ import { demoEntries } from '../lib/demo'
 import { exportBackup, importBackup } from '../lib/backup'
 import { isStandalone } from '../lib/hooks'
 import { startupText } from '../lib/startup'
+import { useClaudeKey } from '../store/claudeKey'
 import { useUI } from '../store/ui'
 import { GOALS, mealKcal, useStore, type Meal } from '../store/useStore'
 
@@ -125,6 +127,8 @@ export function Profile() {
           : 'Av från början. Poängen räknas likadant oavsett.'}
       </p>
 
+      <ClaudeSettings />
+
       <h2 className="section-title">Mina uppgifter</h2>
       <div className="group">
         <button
@@ -207,7 +211,10 @@ export function Profile() {
           type="button"
           className="row nav-row"
           onClick={() => {
-            if (confirm('Radera all data på den här enheten? Det går inte att ångra.')) resetAll()
+            if (confirm('Radera all data på den här enheten? Det går inte att ångra.')) {
+              resetAll()
+              useClaudeKey.getState().setKey('')
+            }
           }}
         >
           <span className="row-title danger">Radera all data</span>
@@ -271,7 +278,7 @@ export function Profile() {
         </p>
         <p className="muted small">
           All data stannar på din telefon. När du skannar en streckkod skickas bara koden till Open Food Facts, en öppen databas över
-          livsmedel, för att hitta varan.
+          livsmedel, för att hitta varan. Använder du Beskriv måltiden skickas det du skriver till Anthropic.
         </p>
       </section>
       <div className="group feedback-group">

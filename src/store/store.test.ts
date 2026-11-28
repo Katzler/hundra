@@ -27,6 +27,25 @@ const choklad = { name: 'Marabou Mjölkchoklad', emoji: '🍫', ...packagedBase(
 describe('store', () => {
   beforeEach(() => useStore.getState().resetAll())
 
+  it('loggar flera rader på en gång och räknar bara varor ur listan som använda', () => {
+    const { logItems } = useStore.getState()
+    logItems(
+      [
+        { foodId: 'potatis', name: potatis.name, emoji: potatis.emoji, unit: potatis.unit, kcalPerUnit: potatis.kcal, qty: 2 },
+        { foodId: 'beskriven', name: 'Gräddsås', emoji: '🍲', unit: '1 dl', kcalPerUnit: 180, macrosPerUnit: [1, 18, 4], qty: 1 },
+      ],
+      day,
+    )
+    const entries = useStore.getState().entries
+    expect(entries.map((e) => [e.foodId, e.qty, e.date])).toEqual([
+      ['potatis', 2, day],
+      ['beskriven', 1, day],
+    ])
+    expect(entries[1].macrosPerUnit).toEqual([1, 18, 4])
+    expect(useStore.getState().usage.potatis.count).toBe(2)
+    expect(useStore.getState().usage).not.toHaveProperty('beskriven')
+  })
+
   it('slår ihop samma vara samma dag, som en kundvagn', () => {
     const { addFood } = useStore.getState()
     addFood(potatis, day)

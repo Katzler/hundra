@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FOODS, REFERENCE_FOOD_IDS, type Food, type Per100 } from '../data/foods'
+import { FOOD_EMOJIS as EMOJIS, FOODS, REFERENCE_FOOD_IDS, type Food, type Per100 } from '../data/foods'
 import { kindFor } from '../data/kinds'
 import { formatPoints, MACRO_NAMES, roundMacros, scaleMacros, toKcal, toPoints, type Macros } from '../lib/calc'
 import { defaultMeasure, macrosToPer100, macrosToUnit, packagedBase } from '../lib/packaged'
@@ -8,7 +8,6 @@ import { FoodIcon } from './FoodIcon'
 import { MinusIcon, PlusIcon } from './icons'
 import { Segmented } from './Segmented'
 
-const EMOJIS = ['🍽️', '🥘', '🍲', '🍝', '🍛', '🥗', '🥪', '🌯', '🍕', '🍔', '🍗', '🐟', '🥩', '🥚', '🧀', '🍞', '🥔', '🍚', '🥦', '🍎', '🍌', '🫐', '🥛', '☕', '🍵', '🧃', '🍺', '🍷', '🍫', '🍪', '🍰', '🍦', '🍿', '🥜']
 
 export type CustomFoodFields = { name: string; emoji: string; unit: string; kcal: number; macros: Macros | undefined; per100: Per100 | undefined }
 

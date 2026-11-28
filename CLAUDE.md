@@ -69,6 +69,15 @@ Service workern använder `registerType: 'prompt'`. I `src/main.tsx` byts appen 
 - **Offline-cachen:** alla filer utom de stora appikonerna (icon-512 och den maskerbara) ligger i precachen, ungefär 700 poster med matikonerna. Cachen öppnas vid varje kallstart, så håll nere antalet poster. Stora filer gör varje uppdatering långsammare.
 - **Streckkodsläsaren:** WebAssembly-filen (ca 1 MB) ligger inte i precachen. Den hämtas första gången man skannar och sparas sedan i en egen cache (`runtimeCaching` i `vite.config.ts`).
 
+## Beskriv måltiden
+
+Man skriver vad man åt med vanliga ord, och Claude gör om det till rader ur matlistan. Förslaget visas med poäng och stegare innan något loggas (`src/components/DescribeMeal.tsx`, nås från Lägg till).
+
+- **Anropet:** `src/lib/describe.ts` frågar Anthropic direkt från telefonen med Anthropics SDK (`dangerouslyAllowBrowser`) och modellen `DESCRIBE_MODEL`. Hela grundlistan skickas i systemprompten och cachas; egna varor ligger efter cachen. Svaret är strukturerad JSON som `toItems` tvättar. Varor ur listan får appens egna kcal och näring, resten blir rader med `foodId` `beskriven`.
+- **Nyckeln:** användarens egen API-nyckel från console.anthropic.com, under en egen nyckel i localStorage (`src/store/claudeKey.ts`), aldrig i `hundra-v1`, exporten eller importen. Den läggs in och provas i Profil. Utan nyckel syns inget av funktionen i Lägg till.
+- **Laddningen:** SDK:n laddas först när funktionen används och ligger inte i precachen (`globIgnores` och `runtimeCaching` i `vite.config.ts`).
+- **Testerna:** `src/lib/describe.test.ts` använder handskrivna svar i samma form som API:et, genom en egen `fetch`. Inga riktiga anrop.
+
 ## Open Food Facts
 
 Uppslaget går direkt från telefonen till `world.openfoodfacts.org` (fri, ingen nyckel, ca 100 uppslag i minuten per användare). Bara koden skickas, och Profil säger det. Vägda varor har butikens egna koder (börjar på 2) och går inte att slå upp. Testerna använder handskrivna svar i samma form som API:et.

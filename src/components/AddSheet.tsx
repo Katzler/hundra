@@ -8,14 +8,16 @@ import { dayTitle, todayKey, type DateKey } from '../lib/dates'
 import { lookupBarcode, productPage, type Lookup } from '../lib/openfoodfacts'
 import { macrosToPer100, macrosToUnit, packagedBase } from '../lib/packaged'
 import { parseQuantity, searchFoods } from '../lib/search'
+import { useClaudeKey } from '../store/claudeKey'
 import { useUI } from '../store/ui'
 import { allFoods, foodByBarcode, isFavorite, itemOf, MEAL_PREFIX, mealKcal, recentFoods, sameItem, useStore, type Meal } from '../store/useStore'
 import { ChoiceSheet } from './ChoiceSheet'
 import { CustomFoodForm } from './CustomFoodForm'
+import { DescribeMeal } from './DescribeMeal'
 import { FavoritePicker } from './FavoritePicker'
 import { FoodIcon } from './FoodIcon'
 import { FoodRow } from './FoodRow'
-import { BarcodeIcon, ChevronLeft, ChevronRight, PlusIcon, SearchIcon, XIcon } from './icons'
+import { BarcodeIcon, ChevronLeft, ChevronRight, PlusIcon, SearchIcon, SparkleIcon, XIcon } from './icons'
 import { ScanSheet } from './ScanSheet'
 import { Sheet } from './Sheet'
 
@@ -23,6 +25,8 @@ type View =
   | { kind: 'home' }
   /** Ny vara. Från en skanning följer koden med, och det som var känt om varan. */
   | { kind: 'create'; barcode?: string; initial?: Partial<Food>; per100?: Partial<Per100>; macros100?: Macros; note?: string }
+  /** Beskriv måltiden med Claude. Med `auto` frågar vyn direkt med texten från sökfältet. */
+  | { kind: 'describe'; text: string; auto: boolean }
 
 /** Id för en skannad vara som ännu inte sparats. Den sparas som egen vara när man lägger till den. */
 const SCANNED_ID = 'skannad'
@@ -62,6 +66,7 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
   const setQty = useStore((s) => s.setQty)
   const addCustomFood = useStore((s) => s.addCustomFood)
   const showToast = useUI((s) => s.showToast)
+  const hasClaude = useClaudeKey((s) => s.key !== '')
   const bodyRef = useRef<HTMLDivElement>(null)
   const startKcal = useRef(0)
   const [choosing, setChoosing] = useState<Food | null>(null)
@@ -267,11 +272,35 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
   const title =
     view.kind === 'create'
       ? 'Ny vara'
-      : date === todayKey()
+      : view.kind === 'describe'
+        ? 'Beskriv måltiden'
+        : date === todayKey()
         ? 'Lägg till'
         : `Lägg till · ${dayTitle(date)}`
 
-  const formView = view.kind === 'create'
+  const formView = view.kind === 'create' || view.kind === 'describe'
+
+  const describeRow = (text: string) => (
+    <div className="group">
+      <button
+        type="button"
+        className="row create-row"
+        onClick={() => {
+          inputRef.current?.blur()
+          setView({ kind: 'describe', text, auto: text.trim() !== '' })
+        }}
+      >
+        <span className="emoji emoji-tint" aria-hidden>
+          <SparkleIcon size={18} />
+        </span>
+        <span className="row-text">
+          <span className="row-title">{text ? `Beskriv ”${text}”` : 'Beskriv måltiden'}</span>
+          <span className="row-sub">{text ? 'Claude räknar ut poängen' : 'Skriv vad du åt, så räknar Claude ut poängen'}</span>
+        </span>
+        <ChevronRight size={16} className="row-chevron" />
+      </button>
+    </div>
+  )
 
   return (
     <Sheet
@@ -340,7 +369,20 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
           )}
         </div>
 
-        {view.kind === 'create' ? (
+        {view.kind === 'describe' ? (
+          <DescribeMeal
+            key={view.text}
+            date={date}
+            budget={budget}
+            initial={view.text}
+            auto={view.auto}
+            dayNote={dayNote}
+            onAdded={() => {
+              setQuery('')
+              setView({ kind: 'home' })
+            }}
+          />
+        ) : view.kind === 'create' ? (
           <>
             {view.note && <p className="scan-note">{view.note}</p>}
             <CustomFoodForm
@@ -389,6 +431,7 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
                 <ChevronRight size={16} className="row-chevron" />
               </button>
             </div>
+            {hasClaude && describeRow(query.trim())}
           </>
         ) : (
           <>
@@ -413,6 +456,7 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
                 {notice}
               </p>
             )}
+            {hasClaude && describeRow('')}
             {meals.length > 0 && (
               <>
                 <h3 className="section-title">Mina måltider</h3>

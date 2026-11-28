@@ -107,6 +107,8 @@ type Actions = {
   saveMeal: (meal: Omit<Meal, 'id'> & { id?: string }) => Meal
   deleteMeal: (id: string) => void
   logMeal: (id: string, date: DateKey) => void
+  /** Flera rader på en gång, t.ex. en beskriven måltid. Rader som inte finns i matlistan räknas inte som använda. */
+  logItems: (items: MealItem[], date: DateKey) => void
   logWeight: (date: DateKey, kg: number) => void
   deleteWeight: (date: DateKey) => void
   toggleExcludedDay: (date: DateKey) => void
@@ -675,6 +677,18 @@ export const useStore = create<Data & Actions>()(
           for (const item of meal.items) {
             entries = addToDay(entries, date, item)
             usage = bumpUsage(usage, item.foodId, item.qty)
+          }
+          return { entries, usage }
+        }),
+
+      logItems: (items, date) =>
+        set((s) => {
+          const known = new Set(allFoods(s.customFoods).map((f) => f.id))
+          let entries = s.entries
+          let usage = s.usage
+          for (const item of items) {
+            entries = addToDay(entries, date, item)
+            if (known.has(item.foodId)) usage = bumpUsage(usage, item.foodId, item.qty)
           }
           return { entries, usage }
         }),

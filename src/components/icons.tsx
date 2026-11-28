@@ -129,3 +129,11 @@ export const BoltIcon = ({ size = 18, className, filled }: P & { filled?: boolea
     <path d="M13.5 2.5 5.5 13.5h6l-1 8 8-11h-6z" />
   </svg>
 )
+
+/** Gnistor, för "Beskriv måltiden" med Claude. */
+export const SparkleIcon = ({ size = 18, className }: P) => (
+  <svg {...base(size)} className={className} fill="currentColor" strokeWidth={1.2}>
+    <path d="M10 3.5c.6 3.7 2.3 5.4 6 6-3.7.6-5.4 2.3-6 6-.6-3.7-2.3-5.4-6-6 3.7-.6 5.4-2.3 6-6z" />
+    <path d="M17.5 13.5c.3 1.8 1.2 2.7 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.3 2.7-1.2 3-3z" />
+  </svg>
+)

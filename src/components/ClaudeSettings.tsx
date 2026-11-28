@@ -1,113 +1,71 @@
-import { useState } from 'react'
-import { checkKey, DescribeError } from '../lib/describe'
-import { cleanKey, useClaudeKey } from '../store/claudeKey'
+import { makeInvite, useClaudeKey } from '../store/claudeKey'
 import { useUI } from '../store/ui'
+import { BetaJoin, shareText } from './BetaJoin'
 
-/** Nyckeln till Anthropic för "Beskriv måltiden" i Lägg till. */
+/** "Beskriv måltiden" i Profil: egen nyckel, med i betan eller ansök om att vara med. */
 export function ClaudeSettings() {
   const key = useClaudeKey((s) => s.key)
+  const beta = useClaudeKey((s) => s.beta)
   const setKey = useClaudeKey((s) => s.setKey)
   const showToast = useUI((s) => s.showToast)
-  const [draft, setDraft] = useState('')
-  const [checking, setChecking] = useState(false)
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null)
-  const fail = (text: string) => setMessage({ text, error: true })
 
-  const save = async () => {
-    if (checking) return
-    const value = cleanKey(draft)
-    if (!value) {
-      fail('Klistra in nyckeln i fältet först.')
-      return
-    }
-    // Formatet kontrolleras inte här, det avgör Anthropic. Men det som kom in beskrivs om det inte fungerar.
-    const shape = `Det du klistrade in börjar med ”${value.slice(0, 7)}” och är ${value.length} tecken långt. En nyckel börjar med sk-ant- och är ungefär 100 tecken lång.`
-    if (value.length < 20) {
-      fail(`Det är för kort för att vara en nyckel. ${shape}`)
-      return
-    }
-    setChecking(true)
-    setMessage(null)
+  // Den som har en egen nyckel kan bjuda in andra. Koden skickas sist, så att hela meddelandet kan klistras in.
+  const invite = async () => {
+    let code: string
     try {
-      await checkKey(value)
-      setKey(value)
-      setDraft('')
-      showToast('Nyckeln fungerar')
-    } catch (error) {
-      // En nyckel som inte går att prova just nu, t.ex. utan nät, sparas ändå.
-      if (error instanceof DescribeError && error.badKey) {
-        fail(`Anthropic känner inte igen nyckeln. ${shape}`)
-      } else {
-        setKey(value)
-        setDraft('')
-        const why = error instanceof DescribeError ? ` ${error.message}` : ''
-        setMessage({ text: `Nyckeln är sparad, men den gick inte att prova just nu.${why}`, error: false })
-      }
-    } finally {
-      setChecking(false)
+      code = makeInvite(key)
+    } catch {
+      showToast('Nyckeln går inte att bjuda in med')
+      return
     }
+    const how = await shareText(
+      `Nu är du med i betan av Beskriv måltiden i Hundra! Kopiera hela det här meddelandet, öppna Hundra och klistra in det när du trycker på Beskriv.\n\n${code}`,
+    )
+    if (how === 'copied') showToast('Inbjudan kopierad')
+    if (how === 'failed') showToast('Det gick inte att dela inbjudan')
+  }
+
+  if (!key) {
+    return (
+      <>
+        <h2 className="section-title">Beskriv måltiden</h2>
+        <BetaJoin />
+      </>
+    )
   }
 
   return (
     <>
       <h2 className="section-title">Beskriv måltiden</h2>
       <div className="group">
-        {key ? (
-          <>
-            <div className="row">
-              <span className="row-text">
-                <span className="row-title">Påslaget</span>
-                <span className="row-sub">Nyckel {key.slice(0, 7)}…{key.slice(-4)}</span>
-              </span>
-            </div>
-            <button
-              type="button"
-              className="row nav-row"
-              onClick={() => {
-                if (confirm('Ta bort nyckeln? Beskriv måltiden försvinner från Lägg till.')) {
-                  setKey('')
-                  setMessage(null)
-                }
-              }}
-            >
-              <span className="row-title danger">Ta bort nyckeln</span>
-            </button>
-          </>
-        ) : (
-          <>
-            <label className="field">
-              <span className="field-label">Nyckel</span>
-              <input
-                type="text"
-                value={draft}
-                readOnly={checking}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="sk-ant-…"
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-            </label>
-            {/* Knappen är alltid tryckbar, så att ett tryck alltid ger ett svar. */}
-            <button type="button" className="row nav-row" onClick={() => void save()}>
-              {checking && <span className="spinner" aria-hidden />}
-              <span className="row-title tint">{checking ? 'Provar nyckeln hos Anthropic …' : 'Spara nyckel'}</span>
-            </button>
-          </>
+        <div className="row">
+          <span className="row-text">
+            <span className="row-title">{beta ? 'Med i betan' : 'Påslaget'}</span>
+            <span className="row-sub">{beta ? 'Du är inbjuden' : `Nyckel ${key.slice(0, 7)}…${key.slice(-4)}`}</span>
+          </span>
+        </div>
+        {!beta && (
+          <button type="button" className="row nav-row" onClick={() => void invite()}>
+            <span className="row-title tint">Bjud in till betan</span>
+          </button>
         )}
+        <button
+          type="button"
+          className="row nav-row"
+          onClick={() => {
+            if (confirm(beta ? 'Lämna betan? Du behöver en ny kod för att komma tillbaka.' : 'Ta bort nyckeln från den här telefonen? De du bjudit in påverkas inte. Vill du stänga av dem tar du bort nyckeln på console.anthropic.com.'))
+              setKey('')
+          }}
+        >
+          <span className="row-title danger">{beta ? 'Lämna betan' : 'Ta bort nyckeln'}</span>
+        </button>
       </div>
-      {message && (
-        <p className={`hint-text claude-message ${message.error ? 'is-error' : ''}`} role={message.error ? 'alert' : 'status'}>
-          {message.text}
-        </p>
-      )}
       <p className="hint-text">
-        {key
-          ? 'Under Lägg till kan du skriva vad du åt med vanliga ord, så gör Claude om det till rader med poäng. '
-          : 'Skriv vad du åt med vanliga ord, t.ex. middagen hos vänner, så gör Claude om det till rader med poäng. Det kräver en API-nyckel från console.anthropic.com, som är skild från ett Claude-abonnemang och betalas per fråga. '}
-        Varje fråga kostar runt 50 öre. Bara texten du skriver och matlistan skickas till Anthropic. Nyckeln sparas bara på den här telefonen och
-        följer inte med i backupen.
+        Under Lägg till kan du skriva vad du åt med vanliga ord, så gör Claude om det till rader med poäng. Bara texten du skriver och matlistan skickas
+        till Anthropic.{' '}
+        {beta
+          ? 'Koden sparas bara på den här telefonen och följer inte med i backupen.'
+          : 'Varje fråga kostar runt 50 öre. Den du bjuder in använder din nyckel, och kan ta fram den ur koden, så bjud bara in folk du litar på. Byter du nyckel slutar alla inbjudningar att fungera. Nyckeln sparas bara på den här telefonen och följer inte med i backupen.'}
       </p>
     </>
   )

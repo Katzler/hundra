@@ -808,6 +808,69 @@ strong {
   color: var(--label-2);
 }
 
+.search-field-input {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.search-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  overflow: hidden;
+  color: var(--label-2);
+  pointer-events: none;
+}
+
+/* Ordet Beskriv studsar som en våg, bokstav för bokstav, med en paus mellan vågorna. */
+.bounce-word {
+  color: var(--purple);
+  font-weight: 500;
+}
+
+.bounce-word > span {
+  display: inline-block;
+  animation: bounce-letter 2.8s ease-in-out infinite;
+}
+
+@keyframes bounce-letter {
+  0%,
+  24%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translateY(-3.5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bounce-word > span {
+    animation: none;
+  }
+}
+
+/* Märket för funktioner som är i beta. */
+.beta-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--purple) 15%, transparent);
+  color: var(--purple);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
 /* ───────── Svep för att ta bort ───────── */
 
 .swipe {

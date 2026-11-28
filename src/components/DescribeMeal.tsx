@@ -30,6 +30,7 @@ type Phase =
  */
 export function DescribeMeal({ date, budget, initial, auto, dayNote, onAdded }: Props) {
   const apiKey = useClaudeKey((s) => s.key)
+  const beta = useClaudeKey((s) => s.beta)
   const logItems = useStore((s) => s.logItems)
   const setDayEntries = useStore((s) => s.setDayEntries)
   const showToast = useUI((s) => s.showToast)
@@ -53,7 +54,13 @@ export function DescribeMeal({ date, budget, initial, auto, dayNote, onAdded }: 
       )
     } catch (error) {
       if (c.signal.aborted || error === null) return
-      setPhase({ kind: 'input', error: error instanceof DescribeError ? error.message : 'Något gick fel. Försök igen.' })
+      const message =
+        error instanceof DescribeError
+          ? error.badKey && beta
+            ? 'Inbjudan fungerar inte längre. Be om en ny kod och klistra in den under Profil.'
+            : error.message
+          : 'Något gick fel. Försök igen.'
+      setPhase({ kind: 'input', error: message })
     }
   }
 

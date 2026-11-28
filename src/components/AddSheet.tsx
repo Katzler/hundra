@@ -13,6 +13,7 @@ import { useUI } from '../store/ui'
 import { allFoods, foodByBarcode, isFavorite, itemOf, MEAL_PREFIX, mealKcal, recentFoods, sameItem, useStore, type Meal } from '../store/useStore'
 import { ChoiceSheet } from './ChoiceSheet'
 import { CustomFoodForm } from './CustomFoodForm'
+import { BetaJoin } from './BetaJoin'
 import { DescribeMeal } from './DescribeMeal'
 import { FavoritePicker } from './FavoritePicker'
 import { FoodIcon } from './FoodIcon'
@@ -27,6 +28,8 @@ type View =
   | { kind: 'create'; barcode?: string; initial?: Partial<Food>; per100?: Partial<Per100>; macros100?: Macros; note?: string }
   /** Beskriv måltiden med Claude. Med `auto` frågar vyn direkt med texten från sökfältet. */
   | { kind: 'describe'; text: string; auto: boolean }
+  /** Ansök om att vara med i betan av Beskriv måltiden, eller klistra in koden. Sedan beskriver man texten. */
+  | { kind: 'beta'; text: string }
 
 /** Id för en skannad vara som ännu inte sparats. Den sparas som egen vara när man lägger till den. */
 const SCANNED_ID = 'skannad'
@@ -272,13 +275,15 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
   const title =
     view.kind === 'create'
       ? 'Ny vara'
-      : view.kind === 'describe'
+      : view.kind === 'describe' || view.kind === 'beta'
         ? 'Beskriv måltiden'
         : date === todayKey()
         ? 'Lägg till'
         : `Lägg till · ${dayTitle(date)}`
 
-  const formView = view.kind === 'create' || view.kind === 'describe'
+  const formView = view.kind !== 'home'
+  // Ser sökningen ut som en mening, t.ex. "pasta med köttfärssås och sallad", visas Beskriv först.
+  const sentence = trimmed.split(/\s+/).length >= 3
 
   const describeRow = (text: string) => (
     <div className="group">
@@ -287,7 +292,7 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
         className="row create-row"
         onClick={() => {
           inputRef.current?.blur()
-          setView({ kind: 'describe', text, auto: text.trim() !== '' })
+          setView(hasClaude ? { kind: 'describe', text, auto: text.trim() !== '' } : { kind: 'beta', text })
         }}
       >
         <span className="emoji emoji-tint" aria-hidden>
@@ -295,7 +300,10 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
         </span>
         <span className="row-text">
           <span className="row-title">{text ? `Beskriv ”${text}”` : 'Beskriv måltiden'}</span>
-          <span className="row-sub">{text ? 'Claude räknar ut poängen' : 'Skriv vad du åt, så räknar Claude ut poängen'}</span>
+          <span className="row-sub">
+            {!hasClaude && <span className="beta-badge">Beta</span>}
+            {text ? 'Claude räknar ut poängen' : 'Skriv vad du åt, så räknar Claude ut poängen'}
+          </span>
         </span>
         <ChevronRight size={16} className="row-chevron" />
       </button>
@@ -369,7 +377,9 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
           )}
         </div>
 
-        {view.kind === 'describe' ? (
+        {view.kind === 'beta' ? (
+          <BetaJoin onJoined={() => setView({ kind: 'describe', text: view.text, auto: view.text.trim() !== '' })} />
+        ) : view.kind === 'describe' ? (
           <DescribeMeal
             key={view.text}
             date={date}
@@ -416,6 +426,7 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
                 Lägger till <strong>{formatQty(qty)}</strong> åt gången
               </p>
             )}
+            {sentence && describeRow(query.trim())}
             {matchingMeals.length > 0 && <div className="group">{matchingMeals.map(mealRow)}</div>}
             {results.length > 0 && <div className="group">{results.map(row)}</div>}
             {results.length === 0 && matchingMeals.length === 0 && <p className="empty-text">Hittade inget som heter ”{trimmed}”.</p>}
@@ -431,7 +442,7 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
                 <ChevronRight size={16} className="row-chevron" />
               </button>
             </div>
-            {hasClaude && describeRow(query.trim())}
+            {!sentence && describeRow(query.trim())}
           </>
         ) : (
           <>
@@ -456,7 +467,7 @@ export function AddSheet({ open, date, typed, scan, onClose, inputRef }: Props) 
                 {notice}
               </p>
             )}
-            {hasClaude && describeRow('')}
+            {describeRow('')}
             {meals.length > 0 && (
               <>
                 <h3 className="section-title">Mina måltider</h3>

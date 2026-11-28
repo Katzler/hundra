@@ -167,19 +167,33 @@ export function Today() {
       <div className={`search-field ${adding ? 'is-behind' : ''}`}>
         <label className="search-field-label">
           <SearchIcon size={17} />
-          <input
-            type="search"
-            value={typed}
-            onChange={(e) => {
-              setTyped(e.target.value)
-              focusSearch()
-            }}
-            onFocus={openAdd}
-            placeholder="Sök mat"
-            aria-label="Sök mat"
-            autoComplete="off"
-            tabIndex={adding ? -1 : 0}
-          />
+          <span className="search-field-input">
+            <input
+              type="search"
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value)
+                focusSearch()
+              }}
+              onFocus={openAdd}
+              aria-label="Sök, skanna eller beskriv"
+              autoComplete="off"
+              tabIndex={adding ? -1 : 0}
+            />
+            {/* En egen platshållare, eftersom en vanlig inte kan ha ett ord i en annan färg. */}
+            {!typed && (
+              <span className="search-placeholder" aria-hidden>
+                Sök, Scanna, eller{' '}
+                <span className="bounce-word">
+                  {[...'Beskriv'].map((c, i) => (
+                    <span key={i} style={{ animationDelay: `${i * 0.06}s` }}>
+                      {c}
+                    </span>
+                  ))}
+                </span>
+              </span>
+            )}
+          </span>
         </label>
         <button type="button" className="search-field-scan" onClick={openScan} aria-label="Skanna streckkod" tabIndex={adding ? -1 : 0}>
           <BarcodeIcon size={21} />

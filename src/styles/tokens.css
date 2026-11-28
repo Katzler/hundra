@@ -29,6 +29,7 @@
   --button: #466fbd;
   /* Länkar i samma blå, djupare så att de också läses på --fill. */
   --tint: #3359a2;
+  --purple: #7445d1;
   --danger: #d23a2f;
   --bar: rgba(250, 247, 241, 0.84);
   --scrim: rgba(36, 28, 20, 0.32);
@@ -72,6 +73,7 @@
     --carbs-deep: #5a8de4;
     --carbs-soft: rgba(151, 183, 240, 0.13);
     --tint: #93b4f1;
+    --purple: #b99cff;
     --danger: #ff453a;
     --bar: rgba(30, 24, 19, 0.84);
     --scrim: rgba(0, 0, 0, 0.55);
@@ -87,6 +89,7 @@
     --separator: rgba(88, 70, 54, 0.48);
     --fill: rgba(120, 100, 78, 0.22);
     --tint: #2c4f94;
+    --purple: #5a2fb3;
   }
 }
 
@@ -97,5 +100,6 @@
     --separator: rgba(160, 148, 132, 0.8);
     --fill: rgba(140, 128, 112, 0.4);
     --tint: #b0caf9;
+    --purple: #cfbaff;
   }
 }

@@ -70,6 +70,41 @@ describe('snabbval', () => {
     expect(applyPicks(food('pasta'), { enhet: 'okokt' }).unit).toBe('100 g okokt')
   })
 
+  it('chili är utan ris, och ris kan väljas till med sin näring', () => {
+    const f = food('chili')
+    expect(f.unit).toBe('1 tallrik (utan ris)')
+    expect(applyPicks(f, {})).toMatchObject({ name: 'Chili con carne', unit: f.unit, kcal: f.kcal })
+    const v = applyPicks(f, { tillbehor: 'ris' })
+    expect(v).toMatchObject({ name: 'Chili con carne, med ris', unit: '1 tallrik', kcal: f.kcal + 260 })
+    expect(v.macros![2]).toBeCloseTo(f.macros![2] + 57)
+    expect(choiceSummary(f, { tillbehor: 'ris' }, 1)).toBe('Ris · 1 tallrik')
+  })
+
+  it('curry med ris kan tas utan, eller med något annat än det som ingår', () => {
+    const f = food('kyckling-korma')
+    expect(f.unit).toBe('1 portion med ris')
+    const utan = applyPicks(f, { tillbehor: 'utan' })
+    expect(utan).toMatchObject({ name: 'Kyckling korma, utan ris', unit: '1 portion', kcal: f.kcal - 260 })
+    const pannbiff = applyPicks(food('pannbiff'), { tillbehor: 'mos' })
+    expect(pannbiff.kcal).toBe(650 - 3 * 75 + 180)
+  })
+
+  it('tillbehören följer portionens storlek', () => {
+    const v = applyPicks(food('chili'), { tillbehor: 'ris', portion: 'stor' })
+    expect(v.kcal).toBe(Math.round((550 + 260) * 1.4 * 10) / 10)
+  })
+
+  it('varje rätt med val av tillbehör säger i enheten om det ingår', () => {
+    for (const f of FOODS) {
+      const q = questionsFor(f).find((x) => x.id === 'tillbehor')
+      if (!q) continue
+      const included = q.options.find((o) => o.id === q.default)!
+      if (q.default === 'utan') expect(f.unit, f.id).toMatch(/\(utan (ris|tillbehör)\)$/)
+      else expect(f.unit.endsWith(` med ${included.label.toLowerCase()}`) || f.name.toLowerCase().includes(included.label.toLowerCase()), f.id).toBe(true)
+      for (const o of q.options) expect(applyPicks(f, { tillbehor: o.id }).kcal, `${f.id}/${o.id}`).toBeGreaterThan(0)
+    }
+  })
+
   it('tacos räknas styckvis, tre mjuka som förval', () => {
     const p = preferred(food('tacos'))
     expect(p).toMatchObject({ qty: 3, food: { unit: '1 st', kcal: 280 } })

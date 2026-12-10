@@ -4,7 +4,7 @@
 
 import { addMacros, formatQty, roundMacros, scaleMacros, type Macros } from '../lib/calc'
 import { defaultMeasure, measures } from '../lib/packaged'
-import type { Food, Per100 } from './foods'
+import { FOODS, type Food, type Per100 } from './foods'
 
 /** Ett svar på en fråga. */
 export type Option = {
@@ -201,6 +201,58 @@ const milk: Question = {
   ],
 }
 
+/** Tillbehören som kan väljas till en rätt, med varan i listan som ger kcal och näring. */
+const SIDES: Record<'ris' | 'potatis' | 'mos' | 'pasta' | 'nudlar' | 'pommes', { label: string; food: string; qty: number; note?: string }> = {
+  ris: { label: 'Ris', food: 'ris', qty: 1, note: '2½ dl' },
+  potatis: { label: 'Potatis', food: 'potatis', qty: 3, note: '3 st' },
+  mos: { label: 'Mos', food: 'potatismos', qty: 1, note: '2 dl' },
+  pasta: { label: 'Pasta', food: 'pasta', qty: 1, note: '3 dl' },
+  nudlar: { label: 'Nudlar', food: 'nudlar', qty: 1, note: '3 dl' },
+  pommes: { label: 'Pommes', food: 'pommes', qty: 1 },
+}
+
+type Side = keyof typeof SIDES
+
+const sideKcal = (s: Side | 'utan'): [number, Macros] => {
+  if (s === 'utan') return [0, [0, 0, 0]]
+  const f = FOODS.find((x) => x.id === SIDES[s].food)!
+  return [f.kcal * SIDES[s].qty, scaleMacros(f.macros!, SIDES[s].qty)]
+}
+
+/**
+ * Tillbehöret till en rätt. `included` är det som redan ingår i varans kcal, och varans enhet
+ * säger det ("1 portion med ris" eller "1 tallrik (utan ris)"). De andra svaren räknar in
+ * skillnaden. `unit` är enheten utan tillbehöret, som används när man väljer något annat.
+ */
+const side = (included: Side | 'utan', others: Side[], unit = '1 portion'): Question => {
+  const [baseKcal, baseMacros] = sideKcal(included)
+  const ids: (Side | 'utan')[] = ['utan', ...(included === 'utan' ? [] : [included]), ...others.filter((s) => s !== included)]
+  return {
+    id: 'tillbehor',
+    title: 'Tillbehör',
+    default: included,
+    options: ids.map((id): Option => {
+      const label = id === 'utan' ? 'Utan' : SIDES[id].label
+      if (id === included) return { id, label, ...(id !== 'utan' ? { note: 'ingår' } : {}) }
+      const [kcal, macros] = sideKcal(id)
+      return {
+        id,
+        label,
+        ...(id !== 'utan' && SIDES[id].note ? { note: SIDES[id].note } : {}),
+        add: kcal - baseKcal,
+        addMacros: addMacros(macros, scaleMacros(baseMacros, -1)),
+        unit,
+        tag: id === 'utan' ? `, utan ${SIDES[included as Side].label.toLowerCase()}` : `, med ${label.toLowerCase()}`,
+      }
+    }),
+  }
+}
+
+/** Rätter utan tillbehör där ris är det vanliga till. */
+const RICE_ON_SIDE = (unit = '1 portion') => [portion(), side('utan', ['ris'], unit)]
+/** Rätter där riset redan ingår. */
+const WITH_RICE = (others: Side[] = []) => [portion(), side('ris', others)]
+
 // ——— Varorna ———
 
 const MEAT = [size(), cook()]
@@ -337,6 +389,52 @@ const BY_FOOD: Record<string, Question[]> = {
   'pizzabit': [],
   'hamburgarmeny': [{ id: 'storlek', title: 'Storlek', default: 'mellan', options: [{ id: 'liten', label: 'Liten', factor: 0.8, tag: ', liten' }, { id: 'mellan', label: 'Mellan' }, { id: 'stor', label: 'Stor', factor: 1.2, tag: ', stor' }] }],
   'pizza': [{ id: 'storlek', title: 'Storlek', default: 'normal', options: [{ id: 'barn', label: 'Barnpizza', factor: 0.7, tag: ', barnpizza' }, { id: 'normal', label: 'Normal' }, { id: 'familj', label: 'Familj', note: 'delas ofta', factor: 2.5, tag: ', familjepizza' }] }],
+
+  // Rätter som ofta äts med något till. Enheten säger om tillbehöret ingår, och valet lägger
+  // till eller drar av det. Rätter med tillbehöret i namnet ("Kyckling med ris") behöver inget val.
+  'chili': RICE_ON_SIDE('1 tallrik'),
+  'chili-sin-carne': RICE_ON_SIDE(),
+  'linsgryta': RICE_ON_SIDE(),
+  'kikartsgryta': RICE_ON_SIDE(),
+  'bonagryta': RICE_ON_SIDE(),
+  'gronsaksgryta': RICE_ON_SIDE(),
+  'kyckling-tikka-masala': RICE_ON_SIDE(),
+  'linsdal': RICE_ON_SIDE(),
+  'kyckling-satay': RICE_ON_SIDE(),
+  'biff-med-broccoli': RICE_ON_SIDE(),
+  'flygande-jacob': RICE_ON_SIDE('1 tallrik'),
+  'kycklingwok': [portion(), side('utan', ['ris', 'nudlar'])],
+  'tofuwok': [portion(), side('utan', ['ris', 'nudlar'])],
+  'gronsakswok': [portion(), side('utan', ['ris', 'nudlar'])],
+  'kalvfrikasse': [portion(), side('utan', ['ris', 'potatis'])],
+  'flaskfilegryta': [portion(), side('utan', ['ris', 'potatis'])],
+  'korvgryta': [portion(), side('utan', ['ris', 'pasta'])],
+  'fiskgryta': [portion(), side('utan', ['ris', 'potatis'])],
+  'kyckling-i-graddsas': [portion(), side('utan', ['ris', 'potatis', 'pasta'])],
+  'kottgryta': [portion(), side('utan', ['potatis', 'mos', 'ris'])],
+  'kottbullar-i-tomatsas': [portion(), side('utan', ['pasta', 'ris'])],
+  'biff-med-lok': [portion(), side('utan', ['potatis', 'mos'])],
+  'biff-med-bearnaise': [portion(), side('utan', ['potatis', 'pommes'])],
+  'grillad-kyckling': [portion(), side('utan', ['potatis', 'ris', 'pommes'])],
+  'halv-kyckling': [portion(), side('utan', ['potatis', 'ris', 'pommes'])],
+  'ugnsbakad-lax': [portion(), side('utan', ['potatis', 'ris'])],
+  'gratinerad-fisk': [portion(), side('utan', ['potatis', 'mos', 'ris'])],
+  'oxrulader': [portion(), side('utan', ['potatis', 'mos'])],
+  'wallenbergare': [portion(), side('utan', ['mos', 'potatis'])],
+  'kalpudding': [portion(), side('utan', ['potatis'])],
+  'stromming': [portion(), side('utan', ['mos', 'potatis'], '1 tallrik')],
+  'kyckling-korma': WITH_RICE(),
+  'butter-chicken': WITH_RICE(),
+  'kycklingcurry': WITH_RICE(),
+  'vegetarisk-curry': WITH_RICE(),
+  'massaman-curry': WITH_RICE(),
+  'rod-curry': WITH_RICE(),
+  'gron-curry': WITH_RICE(),
+  'tikka-masala-vegetarisk': WITH_RICE(),
+  'kyckling-teriyaki': WITH_RICE(['nudlar']),
+  'teriyaki-lax': WITH_RICE(),
+  'korv-stroganoff': [portion(), side('ris', ['potatis', 'mos'], '1 tallrik')],
+  'pannbiff': [portion(), side('potatis', ['mos'], '1 tallrik')],
 
   // Fika som räknas i styck
   'kaka': [],

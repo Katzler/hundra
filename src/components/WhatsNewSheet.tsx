@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { formatGlasses, formatLiters, waterTarget } from '../lib/calc'
 import { useStore } from '../store/useStore'
 import { useUI } from '../store/ui'
@@ -22,6 +23,8 @@ export function WhatsNewSheet({ open, onClose }: Props) {
   const showWater = useStore((s) => s.showWater)
   const setShowWater = useStore((s) => s.setShowWater)
   const targetMl = profile ? waterTarget(profile) : null
+  // Valet erbjuds bara den som har vattnet avstängt. Läses en gång, så att knapparna inte byts medan arket glider ner.
+  const [offerWater] = useState(() => !showWater)
 
   const turnOnWater = () => {
     setShowWater(true)
@@ -38,12 +41,18 @@ export function WhatsNewSheet({ open, onClose }: Props) {
       compact
       footer={
         <div className="news-footer">
-          <button type="button" className="primary-btn" onClick={onClose}>
-            Fortsätt
-          </button>
-          {!showWater && (
-            <button type="button" className="link-btn news-link" onClick={turnOnWater}>
-              Slå på vatten direkt
+          {offerWater ? (
+            <>
+              <button type="button" className="primary-btn" onClick={turnOnWater}>
+                Slå på vatten
+              </button>
+              <button type="button" className="link-btn news-link" onClick={onClose}>
+                Inte nu
+              </button>
+            </>
+          ) : (
+            <button type="button" className="primary-btn" onClick={onClose}>
+              Fortsätt
             </button>
           )}
         </div>
@@ -60,7 +69,8 @@ export function WhatsNewSheet({ open, onClose }: Props) {
           <span className="news-text">
             <span className="news-item-title">Vatten i ringen</span>
             <span className="news-item-sub">
-              En blå ring innerst i stora ringen visar hur mycket du har druckit i dag. Poängen räknas som vanligt. Slås på i Profil.
+              En blå ring innerst i stora ringen visar hur mycket du har druckit i dag. Poängen räknas som vanligt.{' '}
+              {offerWater ? 'Slå på den här nedan, eller senare i Profil.' : 'Inställningen finns i Profil.'}
             </span>
           </span>
         </li>

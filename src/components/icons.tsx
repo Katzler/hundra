@@ -26,6 +26,13 @@ export const MinusIcon = ({ size = 18, className }: P) => (
   </svg>
 )
 
+/** Vattendroppe, ifylld. */
+export const DropIcon = ({ size = 16, className }: P) => (
+  <svg {...base(size)} className={className} fill="currentColor" strokeWidth={0}>
+    <path d="M12 2.5c-.3 0-.6.15-.8.4C9.3 5.3 5 10.9 5 14.6 5 18.7 8.1 21.5 12 21.5s7-2.8 7-6.9c0-3.7-4.3-9.3-6.2-11.7-.2-.25-.5-.4-.8-.4z" />
+  </svg>
+)
+
 export const ChevronLeft = ({ size = 20, className }: P) => (
   <svg {...base(size)} className={className}>
     <path d="M15 5l-7 7 7 7" />

@@ -9,7 +9,7 @@ import { Segmented } from '../components/Segmented'
 import { AboutFields, ActivityPicker, formFromProfile, toProfile } from '../components/ProfileFields'
 import { Sheet } from '../components/Sheet'
 import type { Food } from '../data/foods'
-import { ACTIVITY, budgetFor, formatInt, formatPoints, kcalPerPoint, MACRO_NAMES, macroTargets, PROTEIN_PER_KG, proteinWeight, toPoints } from '../lib/calc'
+import { ACTIVITY, budgetFor, formatGlasses, formatInt, formatLiters, formatPoints, kcalPerPoint, MACRO_NAMES, macroTargets, PROTEIN_PER_KG, proteinWeight, toPoints, waterTarget } from '../lib/calc'
 import { todayKey } from '../lib/dates'
 import { demoEntries } from '../lib/demo'
 import { exportBackup, importBackup } from '../lib/backup'
@@ -37,6 +37,8 @@ export function Profile() {
   const setShowMacros = useStore((s) => s.setShowMacros)
   const trackedMacros = useStore((s) => s.trackedMacros)
   const setTrackedMacro = useStore((s) => s.setTrackedMacro)
+  const showWater = useStore((s) => s.showWater)
+  const setShowWater = useStore((s) => s.setShowWater)
   const showToast = useUI((s) => s.showToast)
 
   const [editing, setEditing] = useState(false)
@@ -55,6 +57,7 @@ export function Profile() {
   const targets = macroTargets(profile, budget, goal)
   const perKg = String(goal < 100 ? PROTEIN_PER_KG.lose : PROTEIN_PER_KG.keep).replace('.', ',')
   const capped = proteinWeight(profile) < profile.weightKg
+  const waterMl = waterTarget(profile)
 
   return (
     <main className="screen profile">
@@ -125,6 +128,31 @@ export function Profile() {
         {showMacros
           ? `Följ bara det du bryr dig om, t.ex. protein. Räknat på ditt mål på ${goal} p: ${perKg} g protein per kilo kroppsvikt${goal < 100 ? ', lite mer än för att hålla vikten så att musklerna blir kvar' : ''}. 30 % av energin från fett och resten kolhydrater.${capped ? ' Proteinet räknas på vikten vid BMI 25.' : ''} Poängen räknas som vanligt.`
           : 'Av från början. Poängen räknas likadant oavsett.'}
+      </p>
+
+      <h2 className="section-title">Vatten</h2>
+      <div className="group">
+        <label className="row macro-switch">
+          <span className="row-text">
+            <span className="row-title">Vatten</span>
+            <span className="row-sub">En blå ring innanför poängen på Idag</span>
+          </span>
+          <input type="checkbox" className="switch" checked={showWater} onChange={(e) => setShowWater(e.target.checked)} />
+        </label>
+        {showWater && (
+          <div className="row macro-target ring-water">
+            <span className="macro-dot" aria-hidden />
+            <span className="row-title">Att dricka</span>
+            <span className="macro-target-value">
+              {formatGlasses(waterMl)} glas om dagen ({formatLiters(waterMl)})
+            </span>
+          </div>
+        )}
+      </div>
+      <p className="hint-text">
+        {showWater
+          ? `Det här är vattnet du behöver dricka utöver det du får från maten och från kaffe, te och annan dryck. Räknat på din vikt${capped ? ' vid BMI 25' : ''}: kroppen behöver runt 35 ml per kilo, ungefär en femtedel kommer från maten och runt en halv liter från annan dryck${profile.activity >= 3 ? ', och lite extra eftersom du är aktiv' : ''}. Drick mer när det är varmt eller när du svettas. Ett glas är 2,5 dl.`
+          : 'Av från början. Följ hur många glas vatten du dricker, utöver maten och kaffet.'}
       </p>
 
       <ClaudeSettings />

@@ -117,6 +117,8 @@ describe('store', () => {
     s.setTrendRange(30)
     s.setShowMacros(true)
     s.setTrackedMacro(2, false)
+    s.setShowWater(true)
+    s.addWater(day, 750)
     s.addCustomFood({ name: 'Lasagne', emoji: '🍝', unit: '1 bit', kcal: 600, macros: [30, 25, 60] })
     s.addCustomFood(choklad)
     const before = pickData(useStore.getState())
@@ -355,7 +357,7 @@ describe('store', () => {
 
   it('exporten har den nya versionen', () => {
     expect(JSON.parse(exportData(pickData(useStore.getState()))).version).toBe(STORE_VERSION)
-    expect(STORE_VERSION).toBe(8)
+    expect(STORE_VERSION).toBe(9)
   })
 
   it('skannade varor behåller streckkod och näringsvärde i lagringen', async () => {
@@ -448,6 +450,43 @@ describe('store', () => {
     expect(data.customFoods[1].per100?.kind).toBeUndefined()
     expect(Object.keys(data.lastChoices).sort()).toEqual(['egen-o', 'potatis'])
     expect(data.entries).toEqual([entry])
+  })
+
+  it('vatten läggs till och tas bort per dag, aldrig under noll', () => {
+    const s = useStore.getState()
+    s.addWater(day, 250)
+    s.addWater(day, 250)
+    s.addWater('2026-10-25', 250)
+    expect(useStore.getState().water).toEqual({ [day]: 500, '2026-10-25': 250 })
+    s.addWater('2026-10-25', -250)
+    s.addWater('2026-10-25', -250)
+    expect(useStore.getState().water).toEqual({ [day]: 500 })
+  })
+
+  it('version 8 migreras till 9: vattnet är tomt och av, inget annat ändras', () => {
+    const v8 = { entries: [{ id: 'a', date: day, at: 1, foodId: 'potatis', name: 'Potatis', emoji: '🥔', unit: '1 st medel', kcalPerUnit: 75, qty: 2 }], showMacros: true }
+    const { data, dropped } = sanitizeData(migrateData(v8, 8))
+    expect(dropped).toBe(0)
+    expect(data.entries).toEqual(v8.entries)
+    expect(data.showMacros).toBe(true)
+    expect(data.showWater).toBe(false)
+    expect(data.water).toEqual({})
+  })
+
+  it('trasigt vatten tvättas bort, resten finns kvar', () => {
+    const { data } = sanitizeData({ showWater: 'ja', water: { [day]: 750, '2026-10-25': -1, 'igår': 250, '2026-10-26': 'två', '2026-10-27': 0, '2026-10-28': 1e9 } })
+    expect(data.showWater).toBe(false)
+    expect(data.water).toEqual({ [day]: 750 })
+    expect(sanitizeData({ water: [250] }).data.water).toEqual({})
+  })
+
+  it('vattnet följer med exporten och importen', () => {
+    const s = useStore.getState()
+    s.setShowWater(true)
+    s.addWater(day, 1000)
+    const back = parseImport(exportData(pickData(useStore.getState())))
+    expect(back.showWater).toBe(true)
+    expect(back.water).toEqual({ [day]: 1000 })
   })
 
   it('import avvisar fel filer', () => {

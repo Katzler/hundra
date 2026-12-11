@@ -387,6 +387,42 @@ export function proteinWeight(p: Profile): number {
   return Math.min(p.weightKg, PROTEIN_BMI_CAP * h * h)
 }
 
+/** Ett glas vatten. */
+export const GLASS_ML = 250
+
+/** Kroppens hela vattenbehov per kilo, ungefär som EFSA:s 2 liter för kvinnor och 2,5 för män. */
+export const WATER_ML_PER_KG = 35
+
+/** Ungefär så stor del av vattnet får man från maten. */
+export const WATER_FROM_FOOD = 0.2
+
+/** Kaffe, te, mjölk och annan dryck en vanlig dag. Det räknas bort från det man behöver dricka som vatten. */
+export const WATER_FROM_OTHER_DRINKS = 500
+
+/** Extra vatten per dag för den som svettas mer, efter aktivitetsnivå. */
+const WATER_ACTIVITY_EXTRA: Record<ActivityLevel, number> = { 1: 0, 2: 0, 3: 250, 4: 500, 5: 750 }
+
+/**
+ * Hur mycket vatten man bör dricka om dagen, i ml och hela glas. Det är behovet utöver det man
+ * får från maten och från kaffe och annan dryck. Räknas på vikten, med samma tak vid BMI 25 som
+ * proteinet, och lite mer för den som är mycket aktiv. Aldrig under fyra glas.
+ */
+export function waterTarget(p: Profile): number {
+  const total = WATER_ML_PER_KG * proteinWeight(p)
+  const ml = total * (1 - WATER_FROM_FOOD) - WATER_FROM_OTHER_DRINKS + WATER_ACTIVITY_EXTRA[p.activity]
+  return Math.max(4, Math.round(ml / GLASS_ML)) * GLASS_ML
+}
+
+/** "1,5 l" eller "750 ml". */
+export function formatLiters(ml: number): string {
+  return ml >= 1000 ? `${String(Math.round(ml / 100) / 10).replace('.', ',')} l` : `${Math.round(ml)} ml`
+}
+
+/** Antal glas med högst en decimal, t.ex. "3" eller "2,5". */
+export function formatGlasses(ml: number): string {
+  return String(Math.round((ml / GLASS_ML) * 10) / 10).replace('.', ',')
+}
+
 /**
  * Dagens mål i gram. Energin är målet i poäng, t.ex. 90 av 100. Protein räknas per kilo (högst
  * 35 % av energin), fett är 30 % av energin och kolhydraterna resten.

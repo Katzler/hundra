@@ -25,6 +25,11 @@
   --carbs: #4d7ed1;
   --carbs-deep: #284d92;
   --carbs-soft: rgba(77, 126, 209, 0.17);
+  /* Vatten: klarare och mer turkos än kolhydraternas blå, så att ringarna går att skilja åt. */
+  --water: #1ba6d9;
+  --water-deep: #0a6a90;
+  --water-soft: rgba(27, 166, 217, 0.17);
+  --on-water: #fff;
   /* Ikonens blå #3D78D8, dämpad och mörk nog för knappar med vit text (kontrast 4,9:1). */
   --button: #466fbd;
   /* Länkar i samma blå, djupare så att de också läses på --fill. */
@@ -72,6 +77,10 @@
     --carbs: #97b7f0;
     --carbs-deep: #5a8de4;
     --carbs-soft: rgba(151, 183, 240, 0.13);
+    --water: #6ad4f2;
+    --water-deep: #22a9d8;
+    --water-soft: rgba(106, 212, 242, 0.13);
+    --on-water: #06303f;
     --tint: #93b4f1;
     --purple: #b99cff;
     --danger: #ff453a;

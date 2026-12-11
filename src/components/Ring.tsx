@@ -1,10 +1,13 @@
-import { MACRO_NAMES, type Macros } from '../lib/calc'
+import { formatGlasses, MACRO_NAMES, type Macros } from '../lib/calc'
 import { useAnimatedNumber } from '../lib/hooks'
 
 /** Dagens näring mot målen i gram. `tracked` är de som visas: 0 protein, 1 fett, 2 kolhydrater. */
 export type RingMacros = { value: Macros; target: Macros; tracked: number[] }
 
-type Props = { value: number; size?: number; stroke?: number; caption?: string; goal?: number; macros?: RingMacros | null }
+/** Dagens vatten mot målet, båda i ml. */
+export type RingWater = { ml: number; target: number }
+
+type Props = { value: number; size?: number; stroke?: number; caption?: string; goal?: number; macros?: RingMacros | null; water?: RingWater | null }
 
 /** Klasserna som ger varje näringsring sin färg, i samma ordning som Macros. */
 export const MACRO_CLASSES = ['macro-protein', 'macro-fat', 'macro-carbs'] as const
@@ -16,14 +19,21 @@ const MACRO_GAP = 3
  * Aktivitetsring: ett varv är 100 poäng. Över 100 fortsätter ett andra varv i --accent-deep.
  * Med näring på ligger en till tre tunna ringar innanför, i ordningen protein, fett, kolhydrater,
  * och var och en fylls mot sitt mål. Följer man bara protein blir det en enda ring.
+ * Med vatten på ligger en blå ring innerst, efter näringen.
  */
-export function Ring({ value, size = 220, stroke = 24, caption = 'av 100', goal = 100, macros }: Props) {
+export function Ring({ value, size = 220, stroke = 24, caption = 'av 100', goal = 100, macros, water }: Props) {
   const animated = useAnimatedNumber(value)
   // Krokarna anropas alltid, även när näringen är av.
   const fractions = [0, 1, 2].map((i) => (macros && macros.target[i] > 0 ? macros.value[i] / macros.target[i] : 0))
   const animatedMacros = [useAnimatedNumber(fractions[0]), useAnimatedNumber(fractions[1]), useAnimatedNumber(fractions[2])]
+  const animatedWater = useAnimatedNumber(water && water.target > 0 ? water.ml / water.target : 0)
   const r = (size - stroke) / 2
   const center = size / 2
+  // De tunna ringarna utifrån och in: näringen i sin ordning, sedan vattnet.
+  const thin = [
+    ...(macros ? macros.tracked.map((i) => ({ key: `m${i}`, className: MACRO_CLASSES[i], fraction: animatedMacros[i] })) : []),
+    ...(water ? [{ key: 'water', className: 'ring-water', fraction: animatedWater }] : []),
+  ]
 
   const arc = (radius: number, width: number, fraction: number, color: string, extra?: string) => {
     const c = 2 * Math.PI * radius
@@ -61,13 +71,14 @@ export function Ring({ value, size = 220, stroke = 24, caption = 'av 100', goal 
   const macroLabel = macros
     ? ', ' + macros.tracked.map((i) => `${MACRO_NAMES[i].toLowerCase()} ${Math.round(macros.value[i])} av ${macros.target[i]} gram`).join(', ')
     : ''
+  const waterLabel = water ? `, vatten ${formatGlasses(water.ml)} av ${formatGlasses(water.target)} glas` : ''
 
   return (
     <div
-      className={`ring ${macros ? `has-macros macros-${macros.tracked.length}` : ''}`}
+      className={`ring ${thin.length ? `has-macros macros-${thin.length}` : ''}`}
       style={{ width: size, height: size }}
       role="img"
-      aria-label={`${Math.round(value)} av 100 poäng${goal < 100 ? `, mål ${goal}` : ''}${macroLabel}`}
+      aria-label={`${Math.round(value)} av 100 poäng${goal < 100 ? `, mål ${goal}` : ''}${macroLabel}${waterLabel}`}
     >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         <g transform={`rotate(-90 ${center} ${center})`}>
@@ -82,18 +93,17 @@ export function Ring({ value, size = 220, stroke = 24, caption = 'av 100', goal 
               className="ring-goal"
             />
           )}
-          {macros &&
-            macros.tracked.map((i, place) => (
-              <g key={i} className={MACRO_CLASSES[i]}>
-                {laps(
-                  r - stroke / 2 - MACRO_GAP - MACRO_STROKE / 2 - place * (MACRO_STROKE + MACRO_GAP),
-                  MACRO_STROKE,
-                  animatedMacros[i],
-                  ['var(--c)', 'var(--c-deep)', 'var(--c-soft)'],
-                  'macro-overflow',
-                )}
-              </g>
-            ))}
+          {thin.map((t, place) => (
+            <g key={t.key} className={t.className}>
+              {laps(
+                r - stroke / 2 - MACRO_GAP - MACRO_STROKE / 2 - place * (MACRO_STROKE + MACRO_GAP),
+                MACRO_STROKE,
+                t.fraction,
+                ['var(--c)', 'var(--c-deep)', 'var(--c-soft)'],
+                'macro-overflow',
+              )}
+            </g>
+          ))}
         </g>
       </svg>
       <div className="ring-center">

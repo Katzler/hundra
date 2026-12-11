@@ -30,7 +30,7 @@ export type Meal = { id: string; name: string; items: MealItem[] }
 export const STORAGE_KEY = 'hundra-v1'
 
 /** Datamodellens version, i lagringen och i exporten. Höjs med ett steg i `migrateData` när modellen ändras. */
-export const STORE_VERSION = 8
+export const STORE_VERSION = 9
 
 /** Snabbval kan vara en vara eller en sparad måltid ("måltid:<id>"). */
 export const MEAL_PREFIX = 'måltid:'
@@ -86,6 +86,10 @@ export type Data = {
   showMacros: boolean
   /** Vilka av protein, fett och kolhydrater som visas, i den ordningen. Minst en är alltid på. */
   trackedMacros: TrackedMacros
+  /** Visa vattnet som en blå ring i stora ringen. Av som standard. */
+  showWater: boolean
+  /** Druckit vatten i ml per dag. Dagar utan vatten finns inte med. */
+  water: Record<DateKey, number>
 }
 
 export type TrackedMacros = [protein: boolean, fat: boolean, carbs: boolean]
@@ -121,6 +125,9 @@ type Actions = {
   setShowMacros: (on: boolean) => void
   /** Slår på eller av en av ringarna. Den sista som är på går inte att stänga av. */
   setTrackedMacro: (index: number, on: boolean) => void
+  setShowWater: (on: boolean) => void
+  /** Lägger till (eller med minus tar bort) vatten för dagen, i ml. Aldrig under noll. */
+  addWater: (date: DateKey, ml: number) => void
   importData: (data: Data) => void
   resetAll: () => void
 }
@@ -144,6 +151,8 @@ export const emptyData: Data = {
   trendRange: 7,
   showMacros: false,
   trackedMacros: [true, true, true],
+  showWater: false,
+  water: {},
 }
 
 /** Fälten som sparas och exporteras. En enda lista, så att inget nytt fält glöms bort någonstans. */
@@ -301,6 +310,8 @@ export function migrateData(persisted: unknown, version: number): Data {
     })
     d.lastChoices = lastChoices
   }
+  // Version 8 → 9: vatten per dag (`water`) och inställningen showWater. Båda saknas i äldre data,
+  // så vattnet blir tomt och ringen av. Inget behöver skrivas om.
   return d as unknown as Data
 }
 
@@ -399,6 +410,13 @@ const isNum = (v: unknown, min = -Infinity): v is number => typeof v === 'number
 const isStr = (v: unknown): v is string => typeof v === 'string'
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isMacros = (v: unknown): v is Macros => Array.isArray(v) && v.length === 3 && v.every((g) => isNum(g, 0) && g < 10_000)
+
+/** Vatten per dag i ml. Trasiga dagar och tomma dagar tas bort. */
+function cleanWater(v: unknown): Record<DateKey, number> {
+  const out: Record<DateKey, number> = {}
+  if (isObj(v)) for (const [date, ml] of Object.entries(v)) if (isDate(date) && isNum(ml, 0) && ml > 0 && ml <= 20_000) out[date] = ml
+  return out
+}
 
 function cleanProfile(p: unknown): Profile | null {
   if (!isObj(p)) return null
@@ -521,6 +539,8 @@ export function sanitizeData(raw: unknown): { data: Data; dropped: number } {
         Array.isArray(d.trackedMacros) && d.trackedMacros.length === 3 && d.trackedMacros.every((b) => typeof b === 'boolean') && d.trackedMacros.some(Boolean)
           ? (d.trackedMacros as TrackedMacros)
           : [true, true, true],
+      showWater: d.showWater === true,
+      water: cleanWater(d.water),
     },
     dropped,
   }
@@ -731,6 +751,17 @@ export const useStore = create<Data & Actions>()(
         set((s) => {
           const next = s.trackedMacros.map((b, i) => (i === index ? on : b)) as TrackedMacros
           return next.some(Boolean) ? { trackedMacros: next } : s
+        }),
+
+      setShowWater: (showWater) => set({ showWater }),
+
+      addWater: (date, ml) =>
+        set((s) => {
+          const next = Math.min(20_000, Math.max(0, (s.water[date] ?? 0) + ml))
+          const water = { ...s.water }
+          if (next > 0) water[date] = next
+          else delete water[date]
+          return { water }
         }),
 
       importData: (data) => set({ ...emptyData, ...data }),

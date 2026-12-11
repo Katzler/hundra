@@ -51,6 +51,12 @@ All användardata finns bara i localStorage på telefonen, under nyckeln `hundra
 - **Raderna:** loggade rader sparar en kopia i `macrosPerUnit`, precis som `kcalPerUnit`. Rader från före version 5 saknar den och räknas från varan när de visas.
 - **Målen:** `macroTargets` i `calc.ts`. 1,2 g protein per kilo för att hålla vikten och 1,6 g när man går ner (på vikten vid BMI 25 om man väger mer), 30 % av energin från fett och resten kolhydrater.
 
+## Vatten
+
+- **Av som standard:** `showWater` slås på i Profil. Då visas en vattenblå ring innerst i stora ringen, efter näringsringarna, och under ringen finns − och + för ett glas (2,5 dl). Färgen `--water` är medvetet mer turkos än kolhydraternas blå.
+- **Lagringen:** `water` är ml per dag (version 9), skild från `entries`, så att poäng och snitt inte påverkas. Varan `vatten` i matlistan räknas inte in.
+- **Målet:** `waterTarget` i `calc.ts` ger det man bör dricka som vatten utöver maten och kaffe och annan dryck: 35 ml per kilo (vikten vid BMI 25 om man väger mer), minus en femtedel från maten och en halv liter annan dryck, plus lite för aktiva. Avrundas till hela glas, minst fyra.
+
 ## Ikoner
 
 - **Ny vara:** antingen ritas `src/icons/riso/<id>.svg` enligt stilguiden och sedan körs `npm run icons:raster`, eller så lånas en liknande befintlig ikon via `ICON_FALLBACK` i `foods.ts`. Det andra räcker ofta.

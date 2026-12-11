@@ -21,6 +21,9 @@ import {
   dayMacros,
   entryMacros,
   macroTargets,
+  waterTarget,
+  formatLiters,
+  formatGlasses,
   type Entry,
   type Profile,
 } from './calc'
@@ -321,5 +324,31 @@ describe('näring', () => {
     const rows = [row({ macrosPerUnit: [2, 0.1, 16] }), row({ foodId: 'egen-x', kcalPerUnit: 300 }), row({ date: '2026-10-25', macrosPerUnit: [9, 9, 9] })]
     expect(entryMacros(rows[1], lookup)).toBeNull()
     expect(dayMacros(rows, '2026-10-24', lookup)).toEqual({ total: [2, 0.1, 16], unknownKcal: 300 })
+  })
+})
+
+describe('vatten', () => {
+  it('målet är det man bör dricka utöver maten och annan dryck, i hela glas', () => {
+    // 35 ml × 80 kg = 2,8 l, minus en femtedel från maten och en halv liter annan dryck, plus 2,5 dl för måttligt aktiv.
+    expect(waterTarget(man)).toBe(2000)
+    // 35 ml × 60 kg = 2,1 l → 1,68 l − 0,5 l = 1,18 l, närmast fem glas.
+    expect(waterTarget(kvinna)).toBe(1250)
+  })
+
+  it('räknas på vikten vid BMI 25 för den som väger mer, och aldrig under fyra glas', () => {
+    expect(waterTarget({ ...man, weightKg: 130 })).toBe(waterTarget({ ...man, weightKg: 81 }))
+    expect(waterTarget({ ...kvinna, weightKg: 35, heightCm: 150 })).toBe(1000)
+  })
+
+  it('mer för den som är mycket aktiv', () => {
+    expect(waterTarget({ ...man, activity: 5 })).toBeGreaterThan(waterTarget({ ...man, activity: 1 }))
+  })
+
+  it('visas i glas och liter', () => {
+    expect(formatGlasses(1500)).toBe('6')
+    expect(formatGlasses(625)).toBe('2,5')
+    expect(formatLiters(1500)).toBe('1,5 l')
+    expect(formatLiters(2000)).toBe('2 l')
+    expect(formatLiters(750)).toBe('750 ml')
   })
 })

@@ -6,12 +6,12 @@ import { CalendarSheet } from '../components/CalendarSheet'
 import { FavoritesSheet } from '../components/FavoritesSheet'
 import { FavoriteWheel } from '../components/FavoriteWheel'
 import { EntryRow } from '../components/FoodRow'
-import { BarcodeIcon, CalendarIcon, ChevronLeft, ChevronRight, SearchIcon } from '../components/icons'
+import { BarcodeIcon, CalendarIcon, ChevronLeft, ChevronRight, DropIcon, MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { MealSheet } from '../components/MealSheet'
 import { Ring } from '../components/Ring'
 import { SwipeRow } from '../components/SwipeRow'
 import { preferred } from '../data/choices'
-import { budgetFor, dayMacros, entryKcal, formatPoints, formatQty, macroTargets, toPoints, type Entry } from '../lib/calc'
+import { budgetFor, dayMacros, entryKcal, formatGlasses, formatPoints, formatQty, GLASS_ML, macroTargets, toPoints, waterTarget, type Entry } from '../lib/calc'
 import { addDays, dayLong, dayTitle, resolveDay, type DateKey, type PickedDay } from '../lib/dates'
 import { flyToEntries, type FlyOrigin } from '../lib/fly'
 import { useToday } from '../lib/hooks'
@@ -44,6 +44,9 @@ export function Today() {
   const showMacros = useStore((s) => s.showMacros)
   const trackedMacros = useStore((s) => s.trackedMacros)
   const profile = useStore((s) => s.profile)
+  const showWater = useStore((s) => s.showWater)
+  const waterLog = useStore((s) => s.water)
+  const addWater = useStore((s) => s.addWater)
   const customFoods = useStore((s) => s.customFoods)
   const showBackup = useStore((s) => backupDue(s))
   const addFood = useStore((s) => s.addFood)
@@ -65,6 +68,7 @@ export function Today() {
     const tracked = [0, 1, 2].filter((i) => trackedMacros[i])
     return { value: total, target: macroTargets(profile, budget, goal), tracked, unknownPoints: toPoints(unknownKcal, budget) }
   }, [showMacros, trackedMacros, profile, dayEntries, date, lookup, budget, goal])
+  const water = showWater && profile ? { ml: waterLog[date] ?? 0, target: waterTarget(profile) } : null
   const isToday = date === today
   const excluded = excludedDays.includes(date)
   // Loggar man på en annan dag än idag ska bekräftelsen säga det.
@@ -155,7 +159,38 @@ export function Today() {
       </header>
 
       <section className="ring-section">
-        <Ring value={total} goal={goal} macros={macros} />
+        <Ring value={total} goal={goal} macros={macros} water={water} />
+        {water && (
+          <div className="water-row">
+            <button
+              type="button"
+              className="water-btn"
+              onClick={() => {
+                haptic()
+                addWater(date, -GLASS_ML)
+              }}
+              disabled={water.ml <= 0}
+              aria-label="Ta bort ett glas vatten"
+            >
+              <MinusIcon size={16} />
+            </button>
+            <span className="water-label" aria-live="polite">
+              <DropIcon size={15} />
+              {formatGlasses(water.ml)} <span className="muted">av {formatGlasses(water.target)} glas</span>
+            </span>
+            <button
+              type="button"
+              className="water-btn is-add"
+              onClick={() => {
+                haptic()
+                addWater(date, GLASS_ML)
+              }}
+              aria-label="Lägg till ett glas vatten"
+            >
+              <PlusIcon size={16} />
+            </button>
+          </div>
+        )}
         {macros && macros.unknownPoints >= 0.5 && (
           <p className="macro-unknown">{formatPoints(macros.unknownPoints)} p utan näringsvärden räknas inte med</p>
         )}

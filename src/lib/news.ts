@@ -3,7 +3,7 @@
  * egen nyckel, skild från `hundra-v1`, eftersom det bara gäller den här telefonen och inte ska
  * med i backupen. Höj `NEWS_ID` när nästa ark med nyheter läggs till.
  */
-export const NEWS_ID = '2026-11-naring-skanna'
+export const NEWS_ID = '2026-12-vatten'
 
 const NEWS_KEY = 'hundra-nyheter'
 
